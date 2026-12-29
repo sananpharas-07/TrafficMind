@@ -11,12 +11,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BarChart3, Trash2 } from 'lucide-react';
+import { BarChart3, Download, FileText, Trash2 } from 'lucide-react';
 import {
   deleteTrafficAnalysis,
   formatRelativeTime,
   getCongestionColor,
 } from '../lib/api';
+import { exportAnalyticsCsv, exportAnalyticsPdf } from '../lib/exportReport';
+import PeakHourHeatmap from '../components/PeakHourHeatmap';
 import type {
   DashboardStats,
   TrafficAnalysisRecord,
@@ -45,6 +47,29 @@ export default function AnalyticsPage({
 }: AnalyticsPageProps) {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const handleExportCsv = () => {
+    setError(null);
+    try {
+      exportAnalyticsCsv(stats, history, incidents);
+      setExportNotice('Analytics report downloaded as CSV.');
+      window.setTimeout(() => setExportNotice(null), 3500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export CSV report.');
+    }
+  };
+
+  const handleExportPdf = () => {
+    setError(null);
+    try {
+      exportAnalyticsPdf(stats, history, incidents);
+      setExportNotice('Analytics report downloaded as PDF.');
+      window.setTimeout(() => setExportNotice(null), 3500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export PDF report.');
+    }
+  };
 
   const handleDelete = async (id: number) => {
     setDeletingId(id);
@@ -91,14 +116,44 @@ export default function AnalyticsPage({
 
   return (
     <div className="space-y-6 page-enter">
-      <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-          Traffic Analytics & History
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Historical charts and SQLite records compiled strictly from stored computer vision runs.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            Traffic Analytics & History
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Historical charts and SQLite records compiled strictly from stored computer vision runs.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={history.length === 0}
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-700/70 bg-[#0b152b] text-xs font-semibold text-slate-200 hover:border-cyan-500/60 hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            disabled={history.length === 0}
+            onClick={handleExportPdf}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#050b18] text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Export PDF
+          </button>
+        </div>
       </div>
+
+      {exportNotice && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+          {exportNotice}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
@@ -239,6 +294,9 @@ export default function AnalyticsPage({
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* Peak-Hour Traffic Density Heatmap Overlay */}
+          <PeakHourHeatmap history={history} />
 
           {/* Incident History Compact Summary */}
           <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden">

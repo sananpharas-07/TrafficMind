@@ -1,6 +1,7 @@
 import { ArrowRight, Camera, CheckCircle2, AlertTriangle } from 'lucide-react';
 import TrafficTwin3D from '../components/TrafficTwin3D';
 import TiltCard from '../components/TiltCard';
+import PeakHourHeatmap from '../components/PeakHourHeatmap';
 import {
   formatRelativeTime,
   getCongestionBarColor,
@@ -12,7 +13,15 @@ interface DashboardPageProps {
   stats: DashboardStats | null;
   recentHistory: TrafficAnalysisRecord[];
   loading: boolean;
-  onNavigate: (page: 'dashboard' | 'analysis' | 'incidents' | 'recommendations' | 'analytics') => void;
+  onNavigate: (
+    page:
+      | 'dashboard'
+      | 'live-feeds'
+      | 'analysis'
+      | 'incidents'
+      | 'recommendations'
+      | 'analytics'
+  ) => void;
 }
 
 export default function DashboardPage({
@@ -287,6 +296,9 @@ export default function DashboardPage({
           </div>
         </div>
       </div>
+
+      {/* Peak-Hour Traffic Density Heatmap Preview */}
+      <PeakHourHeatmap history={recentHistory} compact />
     </div>
   );
 }

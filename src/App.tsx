@@ -4,6 +4,7 @@ import {
   BarChart3,
   Camera,
   Compass,
+  Grid2x2,
   LayoutDashboard,
   Menu,
   X,
@@ -12,6 +13,7 @@ import AnalysisPage from './pages/AnalysisPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import DashboardPage from './pages/DashboardPage';
 import IncidentsPage from './pages/IncidentsPage';
+import LiveFeedsPage from './pages/LiveFeedsPage';
 import RecommendationsPage from './pages/RecommendationsPage';
 import {
   fetchDashboardStats,
@@ -30,10 +32,17 @@ import type {
   TrafficRecommendationRecord,
 } from './types/traffic';
 
-type PageId = 'dashboard' | 'analysis' | 'incidents' | 'recommendations' | 'analytics';
+type PageId =
+  | 'dashboard'
+  | 'live-feeds'
+  | 'analysis'
+  | 'incidents'
+  | 'recommendations'
+  | 'analytics';
 
 const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'live-feeds', label: 'Live Feeds', icon: Grid2x2 },
   { id: 'analysis', label: 'Traffic Analysis', icon: Camera },
   { id: 'incidents', label: 'Incidents', icon: AlertTriangle },
   { id: 'recommendations', label: 'Recommendations', icon: Compass },
@@ -248,6 +257,10 @@ export default function App() {
               loading={loading}
               onNavigate={navigate}
             />
+          )}
+
+          {page === 'live-feeds' && (
+            <LiveFeedsPage onAnalysisComplete={refreshAll} />
           )}
 
           {page === 'analysis' && (
