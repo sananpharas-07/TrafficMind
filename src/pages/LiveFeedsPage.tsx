@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   Grid2x2,
@@ -271,31 +272,78 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
         </div>
       </div>
 
-      {/* Corridor & Vehicle Class Filter Toolbar */}
+      {/* Corridor, CCTV Feed & Vehicle Class Filter Toolbar */}
       <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-3.5 space-y-3">
-        {gridMode !== 'focus' && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1 bg-[#060d1f] p-0.5 rounded-lg">
-              {(['All', 'Highway', 'Urban', 'Bridge & Tunnel'] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    category === cat
-                      ? 'bg-sky-500/20 text-cyan-300'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-            <div className="text-xs text-slate-400 tabular-nums">
-              Showing {visibleFeeds.length} simulated RTSP stream{visibleFeeds.length === 1 ? '' : 's'}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {gridMode !== 'focus' && (
+              <div className="flex flex-wrap items-center gap-1 bg-[#060d1f] p-0.5 rounded-lg">
+                {(['All', 'Highway', 'Urban', 'Bridge & Tunnel'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      category === cat
+                        ? 'bg-sky-500/20 text-cyan-300'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Camera Feed Dropdown Filter */}
+            <div className="relative inline-flex items-center">
+              <label htmlFor="cctv-feed-select" className="sr-only">
+                Select intersection CCTV camera feed
+              </label>
+              <Camera
+                className="pointer-events-none absolute left-2.5 w-3.5 h-3.5 text-cyan-400"
+                aria-hidden="true"
+              />
+              <select
+                id="cctv-feed-select"
+                value={gridMode === 'focus' ? focusedId : 'all'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'all') {
+                    setGridMode('3x2');
+                  } else {
+                    setFocusedId(val);
+                    setGridMode('focus');
+                  }
+                }}
+                className="appearance-none rounded-lg border border-slate-700/60 bg-[#060d1f] pl-8 pr-8 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-500/50 focus:border-cyan-400 focus:outline-none transition-colors cursor-pointer"
+              >
+                <option value="all" className="bg-[#0b152b] text-slate-100">
+                  All CCTV feeds ({CAMERA_FEEDS.length})
+                </option>
+                {CAMERA_FEEDS.map((cam) => (
+                  <option
+                    key={cam.id}
+                    value={cam.id}
+                    className="bg-[#0b152b] text-slate-100"
+                  >
+                    {cam.code} · {cam.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 w-3.5 h-3.5 text-slate-400"
+                aria-hidden="true"
+              />
             </div>
           </div>
-        )}
+
+          <div className="text-xs text-slate-400 tabular-nums whitespace-nowrap">
+            {gridMode === 'focus'
+              ? `Viewing ${CAMERA_FEEDS.find((c) => c.id === focusedId)?.code ?? 'camera'} (focused)`
+              : `Showing ${visibleFeeds.length} simulated RTSP stream${visibleFeeds.length === 1 ? '' : 's'}`}
+          </div>
+        </div>
 
         <VehicleClassFilter
           selected={selectedClasses}
