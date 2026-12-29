@@ -357,7 +357,7 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
           return (
             <article
               key={cam.id}
-              className="rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden flex flex-col justify-between"
+              className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden flex flex-col justify-between"
             >
               {/* Video Viewport */}
               <div className="relative aspect-video w-full bg-[#060d1f]">

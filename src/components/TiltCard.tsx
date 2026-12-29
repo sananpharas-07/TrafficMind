@@ -23,12 +23,12 @@ export default function TiltCard({
     const rotY = (px - 0.5) * intensity * 2;
     const rotX = (0.5 - py) * intensity * 2;
     setTransform(
-      `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateZ(2px)`
+      `perspective(900px) translateY(-4px) translateZ(8px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`
     );
   };
 
   const handleLeave = () => {
-    setTransform('perspective(900px) rotateX(0deg) rotateY(0deg)');
+    setTransform('perspective(900px) translateY(0px) translateZ(0px) rotateX(0deg) rotateY(0deg)');
   };
 
   return (

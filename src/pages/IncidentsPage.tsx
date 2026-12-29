@@ -89,7 +89,7 @@ export default function IncidentsPage({ incidents, onRefresh }: IncidentsPagePro
           {filtered.map((inc) => (
             <article
               key={inc.id}
-              className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-3"
+              className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-3"
             >
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                 <div className="space-y-1">

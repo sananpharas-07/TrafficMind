@@ -98,7 +98,7 @@ export default function RecommendationsPage({
           {filtered.map((rec) => (
             <article
               key={rec.id}
-              className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 flex flex-col justify-between gap-4"
+              className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">

@@ -347,7 +347,7 @@ export default function AnalysisPage({
           {sampleScenes.map((scene) => (
             <div
               key={scene.id}
-              className="group rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden flex flex-col justify-between hover:border-cyan-500/50 transition-colors"
+              className="group card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden flex flex-col justify-between"
             >
               <div>
                 <div className="aspect-video w-full overflow-hidden bg-[#060d1f]">

@@ -175,7 +175,7 @@ export default function AnalyticsPage({
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Vehicle Distribution Chart */}
-            <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
+            <div className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
               <h2 className="font-display text-base font-semibold text-white">
                 Vehicle distribution
               </h2>
@@ -208,7 +208,7 @@ export default function AnalyticsPage({
             </div>
 
             {/* Congestion-Level Distribution */}
-            <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
+            <div className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
               <h2 className="font-display text-base font-semibold text-white">
                 Congestion-level breakdown
               </h2>
@@ -242,7 +242,7 @@ export default function AnalyticsPage({
           </div>
 
           {/* Traffic Density Trend */}
-          <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
+          <div className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5">
             <h2 className="font-display text-base font-semibold text-white">
               Traffic density & congestion trend
             </h2>

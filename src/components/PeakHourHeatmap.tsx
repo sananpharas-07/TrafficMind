@@ -202,7 +202,7 @@ export default function PeakHourHeatmap({
   const minThreshold = threshold === 'critical' ? 78 : threshold === 'peak' ? 55 : 0;
 
   return (
-    <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
+    <div className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
       {/* Header & Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div>

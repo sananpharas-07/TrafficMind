@@ -147,7 +147,7 @@ export default function DashboardPage({
 
       {/* Latest Analysis Summary & Recent Records */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden">
+        <div className="lg:col-span-2 card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
             <h2 className="font-display text-base font-semibold text-white">
               Recent traffic analyses
@@ -227,16 +227,16 @@ export default function DashboardPage({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 flex flex-col justify-between">
+        <div className="card-elevate rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 flex flex-col justify-between">
           <div>
             <h2 className="font-display text-base font-semibold text-white">
               Vehicle class distribution
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 mt-0.5">
               Cumulative detections across stored analyses
             </p>
 
-            <div className="mt-5 space-y-3.5">
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
               {(
                 [
                   { label: 'Cars', value: stats?.vehicle_distribution.car ?? 0, color: 'bg-sky-400' },
@@ -257,14 +257,18 @@ export default function DashboardPage({
                 const max = Math.max(1, stats?.total_vehicles_detected ?? 1);
                 const pct = hasData ? Math.round((item.value / max) * 100) : 0;
                 return (
-                  <div key={item.label}>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="text-slate-300">{item.label}</span>
-                      <span className="font-mono text-slate-200 tabular-nums">
-                        {item.value} · {pct}%
-                      </span>
+                  <div
+                    key={item.label}
+                    className="rounded-lg bg-[#060d1f] border border-slate-800/80 px-3 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400">
+                      <span className="truncate">{item.label}</span>
+                      <span className="font-mono tabular-nums text-slate-500">{pct}%</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="mt-1 font-mono text-lg font-semibold leading-tight text-white tabular-nums">
+                      {item.value}
+                    </div>
+                    <div className="mt-2 h-1 rounded-full bg-slate-800 overflow-hidden">
                       <div
                         className={`h-full ${item.color} transition-all duration-300`}
                         style={{ width: `${pct}%` }}
@@ -273,10 +277,20 @@ export default function DashboardPage({
                   </div>
                 );
               })}
+
+              <div className="rounded-lg bg-[#060d1f] border border-slate-800/80 px-3 py-2.5 flex flex-col justify-between">
+                <div className="text-[11px] text-slate-400">Total detected</div>
+                <div className="mt-1 font-mono text-lg font-semibold leading-tight text-cyan-300 tabular-nums">
+                  {loading ? '—' : stats?.total_vehicles_detected ?? 0}
+                </div>
+                <div className="mt-2 text-[10px] text-slate-500 tabular-nums">
+                  {stats?.total_analyses ?? 0} scan{(stats?.total_analyses ?? 0) === 1 ? '' : 's'}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs">
+          <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
             <span className="inline-flex items-center gap-1.5 text-slate-300">
               {(stats?.active_incidents ?? 0) > 0 ? (
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
