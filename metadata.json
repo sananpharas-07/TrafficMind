@@ -1,0 +1,6 @@
+{
+  "name": "TrafficMind",
+  "description": "Intelligent traffic management platform with computer vision vehicle detection, congestion analysis, unusual road condition alerts, traffic-flow recommendations, and an interactive 3D intersection digital twin.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
