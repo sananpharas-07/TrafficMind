@@ -10,6 +10,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import AnalysisDetailDrawer from './components/AnalysisDetailDrawer';
 import AudioAlertControls from './components/AudioAlertControls';
 import AnalysisPage from './pages/AnalysisPage';
 import AnalyticsPage from './pages/AnalyticsPage';
@@ -70,6 +71,7 @@ export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [inspectedAnalysisId, setInspectedAnalysisId] = useState<number | null>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioAlertPreferences>(() =>
     loadAudioAlertPreferences()
   );
@@ -417,6 +419,7 @@ export default function App() {
               recentHistory={history}
               loading={loading}
               onNavigate={navigate}
+              onInspectAnalysis={setInspectedAnalysisId}
             />
           )}
 
@@ -432,13 +435,18 @@ export default function App() {
           )}
 
           {page === 'incidents' && (
-            <IncidentsPage incidents={incidents} onRefresh={refreshAll} />
+            <IncidentsPage
+              incidents={incidents}
+              onRefresh={refreshAll}
+              onInspectAnalysis={setInspectedAnalysisId}
+            />
           )}
 
           {page === 'recommendations' && (
             <RecommendationsPage
               recommendations={recommendations}
               onRefresh={refreshAll}
+              onInspectAnalysis={setInspectedAnalysisId}
             />
           )}
 
@@ -448,10 +456,17 @@ export default function App() {
               history={history}
               incidents={incidents}
               onRefresh={refreshAll}
+              onInspectAnalysis={setInspectedAnalysisId}
             />
           )}
         </main>
       </div>
+
+      <AnalysisDetailDrawer
+        analysisId={inspectedAnalysisId}
+        onClose={() => setInspectedAnalysisId(null)}
+        onDeleted={refreshAll}
+      />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   getTrafficHistory,
   initDatabase,
   saveAnalysisTransaction,
+  updateIncidentDetails,
   updateIncidentStatus,
   updateRecommendationStatus,
 } from './server/db';
@@ -418,16 +419,42 @@ app.get('/api/incidents', (req, res) => {
 
 app.patch('/api/incidents/:id', (req, res) => {
   const id = Number(req.params.id);
-  const status = req.body?.status as IncidentStatus;
+  const rawStatus = req.body?.status;
+  const rawNotes = req.body?.operator_notes;
+
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'Invalid incident ID.' });
     return;
   }
-  if (!['open', 'acknowledged', 'resolved'].includes(status)) {
-    res.status(400).json({ error: 'Status must be open, acknowledged, or resolved.' });
+
+  const patch: { status?: IncidentStatus; operator_notes?: string } = {};
+
+  if (rawStatus !== undefined) {
+    if (!['open', 'acknowledged', 'resolved'].includes(String(rawStatus))) {
+      res.status(400).json({ error: 'Status must be open, acknowledged, or resolved.' });
+      return;
+    }
+    patch.status = rawStatus as IncidentStatus;
+  }
+
+  if (rawNotes !== undefined) {
+    if (typeof rawNotes !== 'string') {
+      res.status(400).json({ error: 'Operator notes must be text.' });
+      return;
+    }
+    patch.operator_notes = rawNotes.trim().slice(0, 600);
+  }
+
+  if (patch.status === undefined && patch.operator_notes === undefined) {
+    res.status(400).json({ error: 'Provide status or operator_notes to update.' });
     return;
   }
-  const updated = updateIncidentStatus(id, status);
+
+  const updated =
+    patch.operator_notes !== undefined
+      ? updateIncidentDetails(id, patch)
+      : updateIncidentStatus(id, patch.status!);
+
   if (!updated) {
     res.status(404).json({ error: 'Incident not found.' });
     return;

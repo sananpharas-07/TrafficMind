@@ -34,6 +34,7 @@ export interface TrafficIncidentRecord {
   suggested_response: string;
   severity: PriorityLevel;
   status: IncidentStatus;
+  operator_notes?: string;
   detected_at: string;
 }
 

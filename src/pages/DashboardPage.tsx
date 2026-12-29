@@ -22,6 +22,7 @@ interface DashboardPageProps {
       | 'recommendations'
       | 'analytics'
   ) => void;
+  onInspectAnalysis: (analysisId: number) => void;
 }
 
 export default function DashboardPage({
@@ -29,6 +30,7 @@ export default function DashboardPage({
   recentHistory,
   loading,
   onNavigate,
+  onInspectAnalysis,
 }: DashboardPageProps) {
   const hasData = (stats?.total_analyses ?? 0) > 0;
   const twinState = {
@@ -193,7 +195,17 @@ export default function DashboardPage({
                   {recentHistory.slice(0, 6).map((row) => (
                     <tr
                       key={row.id}
-                      className="hover:bg-slate-800/35 transition-colors"
+                      tabIndex={0}
+                      role="button"
+                      onClick={() => onInspectAnalysis(row.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectAnalysis(row.id);
+                        }
+                      }}
+                      title={`Inspect scan #${row.id} details`}
+                      className="hover:bg-cyan-500/5 focus:bg-cyan-500/10 focus:outline-none transition-colors cursor-pointer"
                     >
                       <td className="py-3 px-5">
                         <div className="font-medium text-slate-100 truncate max-w-[230px]">

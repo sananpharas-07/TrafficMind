@@ -71,6 +71,18 @@ export async function setIncidentStatus(
   return res.incident;
 }
 
+export async function saveIncidentNote(
+  id: number,
+  operatorNotes: string
+): Promise<TrafficIncidentRecord> {
+  const res = await requestJson<{ incident: TrafficIncidentRecord }>(`/api/incidents/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operator_notes: operatorNotes }),
+  });
+  return res.incident;
+}
+
 export async function fetchRecommendations(
   priority?: string,
   status?: string

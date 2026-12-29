@@ -30,6 +30,7 @@ interface AnalyticsPageProps {
   history: TrafficAnalysisRecord[];
   incidents: TrafficIncidentRecord[];
   onRefresh: () => Promise<void>;
+  onInspectAnalysis: (analysisId: number) => void;
 }
 
 const CONGESTION_COLORS = {
@@ -44,6 +45,7 @@ export default function AnalyticsPage({
   history,
   incidents,
   onRefresh,
+  onInspectAnalysis,
 }: AnalyticsPageProps) {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -363,7 +365,20 @@ export default function AnalyticsPage({
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {history.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-800/35 transition-colors">
+                    <tr
+                      key={row.id}
+                      tabIndex={0}
+                      role="button"
+                      onClick={() => onInspectAnalysis(row.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectAnalysis(row.id);
+                        }
+                      }}
+                      title={`Inspect scan #${row.id} details`}
+                      className="hover:bg-cyan-500/5 focus:bg-cyan-500/10 focus:outline-none transition-colors cursor-pointer"
+                    >
                       <td className="py-3 px-5">
                         <div className="font-medium text-slate-100">{row.camera_location}</div>
                         <div className="text-xs text-slate-500">
@@ -393,7 +408,10 @@ export default function AnalyticsPage({
                         <button
                           type="button"
                           disabled={deletingId === row.id}
-                          onClick={() => handleDelete(row.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(row.id);
+                          }}
                           aria-label={`Delete analysis ${row.id}`}
                           className="p-1.5 rounded-md text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                         >

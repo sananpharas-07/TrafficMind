@@ -72,6 +72,7 @@ export function initDatabase(): void {
       suggested_response TEXT NOT NULL,
       severity TEXT NOT NULL CHECK(severity IN ('Low', 'Medium', 'High', 'Critical')),
       status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'acknowledged', 'resolved')),
+      operator_notes TEXT NOT NULL DEFAULT '',
       detected_at TEXT NOT NULL,
       FOREIGN KEY (analysis_id) REFERENCES TrafficAnalysis(id) ON DELETE CASCADE
     );
@@ -93,6 +94,14 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_incident_analysis ON TrafficIncidents(analysis_id);
     CREATE INDEX IF NOT EXISTS idx_recommendation_analysis ON TrafficRecommendations(analysis_id);
   `);
+
+  // Safe idempotent migration for pre-existing databases created before operator_notes
+  const incCols = db
+    .prepare('PRAGMA table_info(TrafficIncidents)')
+    .all() as Array<{ name: string }>;
+  if (!incCols.some((c) => c.name === 'operator_notes')) {
+    db.exec("ALTER TABLE TrafficIncidents ADD COLUMN operator_notes TEXT NOT NULL DEFAULT '';");
+  }
 }
 
 export interface SaveAnalysisInput {
@@ -410,6 +419,39 @@ export function updateIncidentStatus(
   const res = db
     .prepare('UPDATE TrafficIncidents SET status = ? WHERE id = ?')
     .run(status, id);
+  if (Number(res.changes) === 0) return null;
+  return db
+    .prepare('SELECT * FROM TrafficIncidents WHERE id = ?')
+    .get(id) as unknown as TrafficIncidentRecord;
+}
+
+export function updateIncidentDetails(
+  id: number,
+  patch: { status?: IncidentStatus; operator_notes?: string }
+): TrafficIncidentRecord | null {
+  const sets: string[] = [];
+  const params: Array<string | number> = [];
+
+  if (patch.status !== undefined) {
+    sets.push('status = ?');
+    params.push(patch.status);
+  }
+  if (patch.operator_notes !== undefined) {
+    sets.push('operator_notes = ?');
+    params.push(patch.operator_notes);
+  }
+  if (sets.length === 0) {
+    return (
+      (db
+        .prepare('SELECT * FROM TrafficIncidents WHERE id = ?')
+        .get(id) as unknown as TrafficIncidentRecord | undefined) ?? null
+    );
+  }
+
+  params.push(id);
+  const res = db
+    .prepare(`UPDATE TrafficIncidents SET ${sets.join(', ')} WHERE id = ?`)
+    .run(...params);
   if (Number(res.changes) === 0) return null;
   return db
     .prepare('SELECT * FROM TrafficIncidents WHERE id = ?')
