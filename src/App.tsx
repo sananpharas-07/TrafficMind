@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -7,14 +7,23 @@ import {
   Grid2x2,
   LayoutDashboard,
   Menu,
+  Volume2,
   X,
 } from 'lucide-react';
+import AudioAlertControls from './components/AudioAlertControls';
 import AnalysisPage from './pages/AnalysisPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import DashboardPage from './pages/DashboardPage';
 import IncidentsPage from './pages/IncidentsPage';
 import LiveFeedsPage from './pages/LiveFeedsPage';
 import RecommendationsPage from './pages/RecommendationsPage';
+import {
+  loadAudioAlertPreferences,
+  playCriticalCongestionAlert,
+  playIncidentAlert,
+  saveAudioAlertPreferences,
+  type AudioAlertPreferences,
+} from './lib/audioAlerts';
 import {
   fetchDashboardStats,
   fetchHealth,
@@ -61,6 +70,35 @@ export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [audioPrefs, setAudioPrefs] = useState<AudioAlertPreferences>(() =>
+    loadAudioAlertPreferences()
+  );
+  const [activeAlertNotice, setActiveAlertNotice] = useState<{
+    message: string;
+    severity: 'critical' | 'incident';
+    soundPlayed: boolean;
+  } | null>(null);
+
+  const audioPrefsRef = useRef<AudioAlertPreferences>(audioPrefs);
+  const initializedAlertsRef = useRef(false);
+  const seenAnalysisIdsRef = useRef<Set<number>>(new Set());
+  const seenIncidentIdsRef = useRef<Set<number>>(new Set());
+  const delayedToneRef = useRef<number | null>(null);
+
+  audioPrefsRef.current = audioPrefs;
+
+  const handleAudioPrefsChange = useCallback((next: AudioAlertPreferences) => {
+    setAudioPrefs(next);
+    saveAudioAlertPreferences(next);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (delayedToneRef.current !== null) {
+        window.clearTimeout(delayedToneRef.current);
+      }
+    };
+  }, []);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -73,6 +111,70 @@ export default function App() {
           fetchSampleScenes(),
           fetchHealth(),
         ]);
+
+      if (!initializedAlertsRef.current) {
+        historyRes.forEach((row) => seenAnalysisIdsRef.current.add(row.id));
+        incRes.forEach((row) => seenIncidentIdsRef.current.add(row.id));
+        initializedAlertsRef.current = true;
+      } else {
+        const newCriticalAnalyses = historyRes.filter(
+          (row) =>
+            !seenAnalysisIdsRef.current.has(row.id) &&
+            row.congestion_level === 'Critical'
+        );
+        const newIncidents = incRes.filter(
+          (row) => !seenIncidentIdsRef.current.has(row.id)
+        );
+
+        historyRes.forEach((row) => seenAnalysisIdsRef.current.add(row.id));
+        incRes.forEach((row) => seenIncidentIdsRef.current.add(row.id));
+
+        const prefs = audioPrefsRef.current;
+        const shouldPlayCritical =
+          newCriticalAnalyses.length > 0 && prefs.criticalCongestion;
+        const shouldPlayIncident =
+          newIncidents.length > 0 && prefs.newIncidents;
+
+        let soundPlayed = false;
+        if (shouldPlayCritical) {
+          soundPlayed = playCriticalCongestionAlert() || soundPlayed;
+        }
+        if (shouldPlayIncident) {
+          if (shouldPlayCritical) {
+            if (delayedToneRef.current !== null) {
+              window.clearTimeout(delayedToneRef.current);
+            }
+            delayedToneRef.current = window.setTimeout(() => {
+              playIncidentAlert();
+              delayedToneRef.current = null;
+            }, 900);
+            soundPlayed = true;
+          } else {
+            soundPlayed = playIncidentAlert() || soundPlayed;
+          }
+        }
+
+        if (newCriticalAnalyses.length > 0 && newIncidents.length > 0) {
+          setActiveAlertNotice({
+            message: `Critical congestion detected (${newCriticalAnalyses[0].camera_location}) and ${newIncidents.length} new incident${newIncidents.length === 1 ? '' : 's'} logged.`,
+            severity: 'critical',
+            soundPlayed,
+          });
+        } else if (newCriticalAnalyses.length > 0) {
+          setActiveAlertNotice({
+            message: `Critical congestion warning at ${newCriticalAnalyses[0].camera_location} (${Math.round(newCriticalAnalyses[0].congestion_percentage)}%).`,
+            severity: 'critical',
+            soundPlayed,
+          });
+        } else if (newIncidents.length > 0) {
+          setActiveAlertNotice({
+            message: `${newIncidents.length} new incident${newIncidents.length === 1 ? '' : 's'} detected: ${newIncidents[0].category} at ${newIncidents[0].affected_road}.`,
+            severity: 'incident',
+            soundPlayed,
+          });
+        }
+      }
+
       setStats(statsRes);
       setHistory(historyRes);
       setIncidents(incRes);
@@ -146,6 +248,11 @@ export default function App() {
           })}
         </nav>
 
+        <AudioAlertControls
+          preferences={audioPrefs}
+          onChange={handleAudioPrefsChange}
+        />
+
         <div className="px-6 py-4 border-t border-slate-800/70 text-xs text-slate-400 space-y-1">
           <div className="text-slate-300 font-medium">
             {health?.database === 'connected' ? 'SQLite connected' : 'Database offline'}
@@ -206,6 +313,10 @@ export default function App() {
                 );
               })}
             </nav>
+            <AudioAlertControls
+              preferences={audioPrefs}
+              onChange={handleAudioPrefsChange}
+            />
           </aside>
         </div>
       )}
@@ -247,6 +358,56 @@ export default function App() {
               >
                 Retry
               </button>
+            </div>
+          )}
+
+          {activeAlertNotice && (
+            <div
+              role="alert"
+              className={`mb-5 rounded-xl border px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-3 ${
+                activeAlertNotice.severity === 'critical'
+                  ? 'border-red-500/45 bg-red-500/10 text-red-100'
+                  : 'border-amber-500/45 bg-amber-500/10 text-amber-100'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle
+                  className={`w-4 h-4 shrink-0 ${
+                    activeAlertNotice.severity === 'critical'
+                      ? 'text-red-400'
+                      : 'text-amber-400'
+                  }`}
+                />
+                <span>{activeAlertNotice.message}</span>
+                {activeAlertNotice.soundPlayed && (
+                  <Volume2 className="w-3.5 h-3.5 opacity-80 shrink-0" aria-label="Audio alert played" />
+                )}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate(
+                      activeAlertNotice.severity === 'incident'
+                        ? 'incidents'
+                        : 'dashboard'
+                    );
+                    setActiveAlertNotice(null);
+                  }}
+                  className="font-semibold underline hover:text-white cursor-pointer"
+                >
+                  {activeAlertNotice.severity === 'incident'
+                    ? 'View incidents'
+                    : 'View dashboard'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveAlertNotice(null)}
+                  className="text-slate-300 hover:text-white cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
 

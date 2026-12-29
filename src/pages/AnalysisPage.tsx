@@ -10,6 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import DetectionOverlay from '../components/DetectionOverlay';
+import VehicleClassFilter, {
+  ALL_VEHICLE_CLASSES,
+} from '../components/VehicleClassFilter';
 import {
   analyzeCameraSnapshot,
   analyzeImageFile,
@@ -18,7 +21,11 @@ import {
   getCongestionBarColor,
   getCongestionColor,
 } from '../lib/api';
-import type { AnalysisDetailResponse, SampleScene } from '../types/traffic';
+import type {
+  AnalysisDetailResponse,
+  SampleScene,
+  VehicleType,
+} from '../types/traffic';
 
 type InputMode = 'image' | 'video' | 'camera' | 'samples';
 
@@ -99,6 +106,9 @@ export default function AnalysisPage({
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisDetailResponse | null>(null);
+  const [selectedClasses, setSelectedClasses] = useState<VehicleType[]>([
+    ...ALL_VEHICLE_CLASSES,
+  ]);
 
   // Camera state
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -531,85 +541,133 @@ export default function AnalysisPage({
       )}
 
       {/* Results Area */}
-      {previewUrl && (
-        <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-          <div className="xl:col-span-3 rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-semibold text-white">
-                Detection output
-              </h2>
-              {result && (
-                <span className="text-xs text-slate-400 font-mono tabular-nums">
-                  {result.analysis.analysis_engine} · {result.analysis.processing_ms} ms ·{' '}
-                  {result.detections.length} boxes
-                </span>
-              )}
+      {previewUrl && (() => {
+        const isFiltered = selectedClasses.length < ALL_VEHICLE_CLASSES.length;
+        const classCounts: Record<VehicleType, number> | undefined = result
+          ? {
+              car: result.analysis.cars,
+              bus: result.analysis.buses,
+              truck: result.analysis.trucks,
+              motorcycle: result.analysis.motorcycles,
+              bicycle: result.analysis.bicycles,
+            }
+          : undefined;
+        const visibleBoxCount = result
+          ? result.detections.filter((d) =>
+              selectedClasses.includes(d.vehicle_type)
+            ).length
+          : 0;
+        const filteredVehicleTotal = classCounts
+          ? selectedClasses.reduce((sum, cls) => sum + classCounts[cls], 0)
+          : 0;
+
+        return (
+          <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+            <div className="xl:col-span-3 rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold text-white">
+                  Detection output
+                </h2>
+                {result && (
+                  <span className="text-xs text-slate-400 font-mono tabular-nums">
+                    {result.analysis.analysis_engine} · {result.analysis.processing_ms} ms ·{' '}
+                    {isFiltered
+                      ? `${visibleBoxCount} / ${result.detections.length} boxes`
+                      : `${result.detections.length} boxes`}
+                  </span>
+                )}
+              </div>
+
+              <VehicleClassFilter
+                selected={selectedClasses}
+                onChange={setSelectedClasses}
+                counts={classCounts}
+              />
+
+              <DetectionOverlay
+                imageUrl={previewUrl}
+                detections={result?.detections ?? []}
+                selectedClasses={selectedClasses}
+                isAnalyzing={analyzing}
+                alt={result?.analysis.source_name ?? 'Uploaded traffic scene'}
+              />
             </div>
 
-            <DetectionOverlay
-              imageUrl={previewUrl}
-              detections={result?.detections ?? []}
-              isAnalyzing={analyzing}
-              alt={result?.analysis.source_name ?? 'Uploaded traffic scene'}
-            />
-          </div>
+            <div className="xl:col-span-2 space-y-4">
+              {result ? (
+                <>
+                  <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div>
+                        <div className="text-xs text-slate-400">Congestion classification</div>
+                        <div
+                          className={`font-display text-2xl font-semibold mt-0.5 ${getCongestionColor(
+                            result.analysis.congestion_level
+                          )}`}
+                        >
+                          {result.analysis.congestion_level}
+                        </div>
+                      </div>
+                      <div className="text-right font-mono tabular-nums">
+                        <div className="text-2xl font-semibold text-white">
+                          {Math.round(result.analysis.congestion_percentage)}%
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          Density {result.analysis.density_score.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
 
-          <div className="xl:col-span-2 space-y-4">
-            {result ? (
-              <>
-                <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <div>
-                      <div className="text-xs text-slate-400">Congestion classification</div>
+                    <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                       <div
-                        className={`font-display text-2xl font-semibold mt-0.5 ${getCongestionColor(
+                        className={`h-full ${getCongestionBarColor(
                           result.analysis.congestion_level
                         )}`}
-                      >
-                        {result.analysis.congestion_level}
-                      </div>
+                        style={{ width: `${result.analysis.congestion_percentage}%` }}
+                      />
                     </div>
-                    <div className="text-right font-mono tabular-nums">
-                      <div className="text-2xl font-semibold text-white">
-                        {Math.round(result.analysis.congestion_percentage)}%
-                      </div>
-                      <div className="text-xs text-slate-400">
-                        Density {result.analysis.density_score.toFixed(1)}%
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full ${getCongestionBarColor(
-                        result.analysis.congestion_level
-                      )}`}
-                      style={{ width: `${result.analysis.congestion_percentage}%` }}
-                    />
-                  </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {result.analysis.summary}
+                    </p>
 
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    {result.analysis.summary}
-                  </p>
-
-                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-800 text-center">
-                    {[
-                      { label: 'Total', val: result.analysis.total_vehicles },
-                      { label: 'Cars', val: result.analysis.cars },
-                      { label: 'Buses', val: result.analysis.buses },
-                      { label: 'Trucks', val: result.analysis.trucks },
-                      { label: 'Motorcycles', val: result.analysis.motorcycles },
-                      { label: 'Bicycles', val: result.analysis.bicycles },
-                    ].map((s) => (
-                      <div key={s.label} className="rounded-lg bg-[#060d1f] py-2 px-1">
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-800 text-center">
+                      <div className="rounded-lg bg-[#060d1f] py-2 px-1">
                         <div className="font-mono text-base font-semibold text-white tabular-nums">
-                          {s.val}
+                          {isFiltered ? filteredVehicleTotal : result.analysis.total_vehicles}
                         </div>
-                        <div className="text-[11px] text-slate-400">{s.label}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {isFiltered
+                            ? `Filtered / ${result.analysis.total_vehicles}`
+                            : 'Total'}
+                        </div>
                       </div>
-                    ))}
+                      {(
+                        [
+                          { cls: 'car', label: 'Cars', val: result.analysis.cars },
+                          { cls: 'bus', label: 'Buses', val: result.analysis.buses },
+                          { cls: 'truck', label: 'Trucks', val: result.analysis.trucks },
+                          { cls: 'motorcycle', label: 'Motorcycles', val: result.analysis.motorcycles },
+                          { cls: 'bicycle', label: 'Bicycles', val: result.analysis.bicycles },
+                        ] as const
+                      ).map((s) => {
+                        const isActive = selectedClasses.includes(s.cls);
+                        return (
+                          <div
+                            key={s.cls}
+                            className={`rounded-lg bg-[#060d1f] py-2 px-1 transition-opacity ${
+                              isActive ? 'opacity-100' : 'opacity-35'
+                            }`}
+                          >
+                            <div className="font-mono text-base font-semibold text-white tabular-nums">
+                              {s.val}
+                            </div>
+                            <div className="text-[11px] text-slate-400">{s.label}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
 
                 {/* Detected Incidents */}
                 <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-5 space-y-3">
@@ -673,10 +731,11 @@ export default function AnalysisPage({
               <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-6 text-center text-xs text-slate-400">
                 Waiting for detection results...
               </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

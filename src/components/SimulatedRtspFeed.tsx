@@ -4,6 +4,8 @@ import {
   useImperativeHandle,
   useRef,
 } from 'react';
+import { ALL_VEHICLE_CLASSES } from './VehicleClassFilter';
+import type { VehicleType } from '../types/traffic';
 
 export type FeedSceneKind =
   | 'expressway'
@@ -33,6 +35,7 @@ export interface FeedSnapshotMetrics {
   avgSpeedKmh: number;
   fps: number;
   statusText: string;
+  classCounts: Record<VehicleType, number>;
 }
 
 export interface SimulatedRtspFeedHandle {
@@ -43,6 +46,7 @@ interface SimulatedRtspFeedProps {
   config: CameraFeedConfig;
   paused: boolean;
   showOverlays: boolean;
+  selectedClasses?: VehicleType[];
   onMetrics?: (metrics: FeedSnapshotMetrics) => void;
   className?: string;
 }
@@ -162,14 +166,26 @@ function initVehicles(config: CameraFeedConfig): SimVehicle[] {
 }
 
 const SimulatedRtspFeed = forwardRef<SimulatedRtspFeedHandle, SimulatedRtspFeedProps>(
-  function SimulatedRtspFeed({ config, paused, showOverlays, onMetrics, className = '' }, ref) {
+  function SimulatedRtspFeed(
+    {
+      config,
+      paused,
+      showOverlays,
+      selectedClasses = ALL_VEHICLE_CLASSES,
+      onMetrics,
+      className = '',
+    },
+    ref
+  ) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const pausedRef = useRef(paused);
     const overlaysRef = useRef(showOverlays);
+    const selectedClassesRef = useRef<VehicleType[]>(selectedClasses);
     const onMetricsRef = useRef(onMetrics);
 
     pausedRef.current = paused;
     overlaysRef.current = showOverlays;
+    selectedClassesRef.current = selectedClasses;
     onMetricsRef.current = onMetrics;
 
     useImperativeHandle(ref, () => ({
@@ -325,8 +341,20 @@ const SimulatedRtspFeed = forwardRef<SimulatedRtspFeedHandle, SimulatedRtspFeedP
         }
 
         // Update & draw vehicles
+        const activeClasses = selectedClassesRef.current;
+        const isFiltered = activeClasses.length < ALL_VEHICLE_CLASSES.length;
         let speedSum = 0;
+        const classCounts: Record<VehicleType, number> = {
+          car: 0,
+          bus: 0,
+          truck: 0,
+          motorcycle: 0,
+          bicycle: 0,
+        };
+
         for (const v of vehicles) {
+          classCounts[v.kind] += 1;
+          const matchesFilter = activeClasses.includes(v.kind);
           let effectiveSpeed = v.stopped ? 0 : v.speed;
 
           // Respect red/amber signal on junction
@@ -363,6 +391,9 @@ const SimulatedRtspFeed = forwardRef<SimulatedRtspFeedHandle, SimulatedRtspFeedP
           const vw = v.len * W;
           const vh = v.wid;
 
+          // Dim non-matching vehicles so isolated classes stand out clearly
+          ctx.globalAlpha = isFiltered && !matchesFilter ? 0.22 : 1;
+
           // Soft shadow
           ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
           ctx.fillRect(px - vw / 2 + 2, py - vh / 2 + 3, vw, vh);
@@ -398,8 +429,10 @@ const SimulatedRtspFeed = forwardRef<SimulatedRtspFeedHandle, SimulatedRtspFeedP
             ctx.fillRect(rearX, py + vh * 0.16, 2.5, 3);
           }
 
-          // Optional simulated bounding box overlay
-          if (overlaysRef.current) {
+          ctx.globalAlpha = 1;
+
+          // Optional simulated bounding box overlay (filtered by selected vehicle classes)
+          if (overlaysRef.current && matchesFilter) {
             const boxColor = v.stopped
               ? '#ef4444'
               : v.kind === 'bus'
@@ -451,6 +484,7 @@ const SimulatedRtspFeed = forwardRef<SimulatedRtspFeedHandle, SimulatedRtspFeedP
             avgSpeedKmh,
             fps: isPaused ? 0 : Math.max(12, measuredFps),
             statusText: isPaused ? 'Paused' : 'Streaming',
+            classCounts,
           });
           metricAccum = 0;
           frameCounter = 0;

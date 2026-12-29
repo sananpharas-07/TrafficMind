@@ -18,8 +18,11 @@ import SimulatedRtspFeed, {
   type FeedSnapshotMetrics,
   type SimulatedRtspFeedHandle,
 } from '../components/SimulatedRtspFeed';
+import VehicleClassFilter, {
+  ALL_VEHICLE_CLASSES,
+} from '../components/VehicleClassFilter';
 import { analyzeCameraSnapshot, getCongestionColor } from '../lib/api';
-import type { AnalysisDetailResponse } from '../types/traffic';
+import type { AnalysisDetailResponse, VehicleType } from '../types/traffic';
 
 interface LiveFeedsPageProps {
   onAnalysisComplete: () => Promise<void>;
@@ -124,6 +127,9 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
   const [globalPaused, setGlobalPaused] = useState(false);
   const [pausedMap, setPausedMap] = useState<Record<string, boolean>>({});
   const [showOverlays, setShowOverlays] = useState(true);
+  const [selectedClasses, setSelectedClasses] = useState<VehicleType[]>([
+    ...ALL_VEHICLE_CLASSES,
+  ]);
   const [metricsMap, setMetricsMap] = useState<Record<string, FeedSnapshotMetrics>>({});
 
   const [analyzingCamId, setAnalyzingCamId] = useState<string | null>(null);
@@ -138,6 +144,25 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
     if (category !== 'All' && cam.category !== category) return false;
     return true;
   }).slice(0, gridMode === '2x2' ? 4 : gridMode === 'focus' ? 1 : 6);
+
+  const isClassFiltered = selectedClasses.length < ALL_VEHICLE_CLASSES.length;
+  const hasAnyMetrics = visibleFeeds.some((cam) => Boolean(metricsMap[cam.id]?.classCounts));
+  const aggregateClassCounts: Partial<Record<VehicleType, number>> | undefined =
+    hasAnyMetrics
+      ? visibleFeeds.reduce<Record<VehicleType, number>>(
+          (acc, cam) => {
+            const cc = metricsMap[cam.id]?.classCounts;
+            if (!cc) return acc;
+            acc.car += cc.car;
+            acc.bus += cc.bus;
+            acc.truck += cc.truck;
+            acc.motorcycle += cc.motorcycle;
+            acc.bicycle += cc.bicycle;
+            return acc;
+          },
+          { car: 0, bus: 0, truck: 0, motorcycle: 0, bicycle: 0 }
+        )
+      : undefined;
 
   const toggleCamPause = (id: string) => {
     setPausedMap((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -246,30 +271,38 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
         </div>
       </div>
 
-      {/* Corridor Filter Row */}
-      {gridMode !== 'focus' && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/40 bg-[#0b152b] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-1 bg-[#060d1f] p-0.5 rounded-lg">
-            {(['All', 'Highway', 'Urban', 'Bridge & Tunnel'] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  category === cat
-                    ? 'bg-sky-500/20 text-cyan-300'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+      {/* Corridor & Vehicle Class Filter Toolbar */}
+      <div className="rounded-xl border border-slate-700/40 bg-[#0b152b] p-3.5 space-y-3">
+        {gridMode !== 'focus' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 bg-[#060d1f] p-0.5 rounded-lg">
+              {(['All', 'Highway', 'Urban', 'Bridge & Tunnel'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    category === cat
+                      ? 'bg-sky-500/20 text-cyan-300'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="text-xs text-slate-400 tabular-nums">
+              Showing {visibleFeeds.length} simulated RTSP stream{visibleFeeds.length === 1 ? '' : 's'}
+            </div>
           </div>
-          <div className="text-xs text-slate-400 tabular-nums">
-            Showing {visibleFeeds.length} simulated RTSP stream{visibleFeeds.length === 1 ? '' : 's'}
-          </div>
-        </div>
-      )}
+        )}
+
+        <VehicleClassFilter
+          selected={selectedClasses}
+          onChange={setSelectedClasses}
+          counts={aggregateClassCounts}
+        />
+      </div>
 
       {/* Error / Analysis Feedback Banners */}
       {error && (
@@ -335,6 +368,7 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
                   config={cam}
                   paused={isCamPaused}
                   showOverlays={showOverlays}
+                  selectedClasses={selectedClasses}
                   onMetrics={(next) =>
                     setMetricsMap((prev) => ({ ...prev, [cam.id]: next }))
                   }
@@ -384,7 +418,14 @@ export default function LiveFeedsPage({ onAnalysisComplete }: LiveFeedsPageProps
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80 text-xs">
                   <div className="font-mono text-[11px] text-slate-300 tabular-nums">
-                    {m ? `${m.visibleVehicles} veh · ${m.avgSpeedKmh} km/h · ${m.fps} fps` : `${cam.resolution} · ${cam.nominalFps} fps`}
+                    {m
+                      ? isClassFiltered
+                        ? `${selectedClasses.reduce(
+                            (sum, cls) => sum + (m.classCounts?.[cls] ?? 0),
+                            0
+                          )}/${m.visibleVehicles} veh · ${m.avgSpeedKmh} km/h · ${m.fps} fps`
+                        : `${m.visibleVehicles} veh · ${m.avgSpeedKmh} km/h · ${m.fps} fps`
+                      : `${cam.resolution} · ${cam.nominalFps} fps`}
                   </div>
 
                   <div className="flex items-center gap-1.5">
